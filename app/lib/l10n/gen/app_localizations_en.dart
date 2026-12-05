@@ -15444,6 +15444,33 @@ class L10nEn extends L10n {
   String get phoneViewportLandscape => 'Landscape';
 
   @override
+  String get phoneViewportMain => 'Match main screen';
+
+  @override
+  String get phoneViewportCustom => 'Custom';
+
+  @override
+  String phoneViewportCustomValue(int width, int height, int dpi) {
+    return 'Current: $width × $height · $dpi dpi';
+  }
+
+  @override
+  String get phoneViewportCustomTitle => 'Custom background screen';
+
+  @override
+  String get phoneViewportWidth => 'Width (px)';
+
+  @override
+  String get phoneViewportHeight => 'Height (px)';
+
+  @override
+  String get phoneViewportDpi => 'DPI';
+
+  @override
+  String get phoneViewportCustomHint =>
+      '360–3200 px per side, DPI 120–640, at most 5 megapixels. Applies to the next new background screen.';
+
+  @override
   String get phoneResumeTask => 'Allow phone control again';
 
   @override

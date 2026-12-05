@@ -14662,6 +14662,32 @@ class L10nZh extends L10n {
   String get phoneViewportLandscape => '横屏';
 
   @override
+  String get phoneViewportMain => '匹配主屏';
+
+  @override
+  String get phoneViewportCustom => '自定义';
+
+  @override
+  String phoneViewportCustomValue(int width, int height, int dpi) {
+    return '当前：$width × $height · $dpi dpi';
+  }
+
+  @override
+  String get phoneViewportCustomTitle => '自定义后台屏';
+
+  @override
+  String get phoneViewportWidth => '宽度（像素）';
+
+  @override
+  String get phoneViewportHeight => '高度（像素）';
+
+  @override
+  String get phoneViewportDpi => 'DPI';
+
+  @override
+  String get phoneViewportCustomHint => '每边 360–3200 像素，DPI 120–640，总像素不超过 500 万。下次新建后台屏时生效。';
+
+  @override
   String get phoneResumeTask => '重新允许手机操控';
 
   @override

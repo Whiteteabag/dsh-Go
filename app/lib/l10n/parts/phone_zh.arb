@@ -721,6 +721,27 @@
   "phoneViewportDescription": "下次新建后台屏时生效（当前不变，交还后重建即生效）。不会强制应用旋转。",
   "phoneViewportPortrait": "竖屏",
   "phoneViewportLandscape": "横屏",
+  "phoneViewportMain": "匹配主屏",
+  "phoneViewportCustom": "自定义",
+  "phoneViewportCustomValue": "当前：{width} × {height} · {dpi} dpi",
+  "@phoneViewportCustomValue": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "dpi": {
+        "type": "int"
+      }
+    }
+  },
+  "phoneViewportCustomTitle": "自定义后台屏",
+  "phoneViewportWidth": "宽度（像素）",
+  "phoneViewportHeight": "高度（像素）",
+  "phoneViewportDpi": "DPI",
+  "phoneViewportCustomHint": "每边 360–3200 像素，DPI 120–640，总像素不超过 500 万。下次新建后台屏时生效。",
   "phoneResumeTask": "重新允许手机操控",
   "phoneResumeTaskHint": "放行本对话后续手机操作，不会重放已完成动作。",
   "phoneResumeTaskFailed": "暂时没能恢复，上一动作可能仍在收尾。",

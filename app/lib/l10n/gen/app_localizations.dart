@@ -27348,6 +27348,54 @@ abstract class L10n {
   /// **'横屏'**
   String get phoneViewportLandscape;
 
+  /// No description provided for @phoneViewportMain.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配主屏'**
+  String get phoneViewportMain;
+
+  /// No description provided for @phoneViewportCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义'**
+  String get phoneViewportCustom;
+
+  /// No description provided for @phoneViewportCustomValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前：{width} × {height} · {dpi} dpi'**
+  String phoneViewportCustomValue(int width, int height, int dpi);
+
+  /// No description provided for @phoneViewportCustomTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义后台屏'**
+  String get phoneViewportCustomTitle;
+
+  /// No description provided for @phoneViewportWidth.
+  ///
+  /// In zh, this message translates to:
+  /// **'宽度（像素）'**
+  String get phoneViewportWidth;
+
+  /// No description provided for @phoneViewportHeight.
+  ///
+  /// In zh, this message translates to:
+  /// **'高度（像素）'**
+  String get phoneViewportHeight;
+
+  /// No description provided for @phoneViewportDpi.
+  ///
+  /// In zh, this message translates to:
+  /// **'DPI'**
+  String get phoneViewportDpi;
+
+  /// No description provided for @phoneViewportCustomHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每边 360–3200 像素，DPI 120–640，总像素不超过 500 万。下次新建后台屏时生效。'**
+  String get phoneViewportCustomHint;
+
   /// No description provided for @phoneResumeTask.
   ///
   /// In zh, this message translates to:

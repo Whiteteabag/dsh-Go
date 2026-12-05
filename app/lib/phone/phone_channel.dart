@@ -228,7 +228,7 @@ class AdbStatus {
 }
 
 enum PhoneBackgroundViewport {
-  portrait, landscape;
+  portrait, landscape, main, custom;
 
   /// Native preference capability, not proof that the privileged peer can create landscape.
   static PhoneBackgroundViewport? fromMap(Map<Object?, Object?> m) {
@@ -236,6 +236,8 @@ enum PhoneBackgroundViewport {
     return switch (m['preset']) {
       'portrait' => portrait,
       'landscape' => landscape,
+      'main' => main,
+      'custom' => custom,
       _ => null,
     };
   }
@@ -281,6 +283,9 @@ class PhoneBackgroundStatus {
     this.root = const PhoneRootStatus(),
     this.privileged,
     this.viewport,
+    this.viewportWidth,
+    this.viewportHeight,
+    this.viewportDpi,
     this.previewVersion,
     this.previewEnabled = false,
     this.parallelism,
@@ -296,6 +301,9 @@ class PhoneBackgroundStatus {
     root: PhoneRootStatus.fromMap(_map(m['root'])),
     privileged: PhonePrivilegedStatus.parse(m['privileged']),
     viewport: PhoneBackgroundViewport.fromMap(_map(m['viewport'])),
+    viewportWidth: _int(_map(m['viewport'])['width']),
+    viewportHeight: _int(_map(m['viewport'])['height']),
+    viewportDpi: _int(_map(m['viewport'])['dpi']),
     previewVersion: _int(_map(m['preview'])['v']),
     previewEnabled: _flag(_map(m['preview'])['enabled']),
     parallelism: BackgroundParallelism.parse(m['parallelism']),
@@ -316,6 +324,11 @@ class PhoneBackgroundStatus {
   final PhoneRootStatus root;
   final PhonePrivilegedStatus? privileged;
   final PhoneBackgroundViewport? viewport;
+
+  /// Pixel size and density of a custom viewport; null for the fixed presets.
+  final int? viewportWidth;
+  final int? viewportHeight;
+  final int? viewportDpi;
   final int? previewVersion;
   final bool previewEnabled;
   final BackgroundParallelism? parallelism;
@@ -1363,8 +1376,20 @@ class PhoneChannel {
   Future<bool> setCompanionSessions(Set<String> ids) => _bool('setCompanionSessions', {'ids': ids.toList()});
 
   /// Explicit preference only; native snapshots it when a new background driver is created.
-  Future<PhoneResult> setBackgroundViewport(PhoneBackgroundViewport preset) =>
-      _result('setBackgroundViewport', {'preset': preset.name});
+  /// Custom carries the pixel size and density; the fixed presets ignore those fields.
+  Future<PhoneResult> setBackgroundViewport(
+    PhoneBackgroundViewport preset, {
+    int? width,
+    int? height,
+    int? dpi,
+  }) => _result('setBackgroundViewport', {
+    'preset': preset.name,
+    if (preset == PhoneBackgroundViewport.custom) ...{
+      'width': width,
+      'height': height,
+      'dpi': dpi,
+    },
+  });
 
   Future<PhoneResult> setBackgroundParallelLimit(int limit) =>
       _result('setBackgroundParallelLimit', {'limit': limit});

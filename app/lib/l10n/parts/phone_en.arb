@@ -506,6 +506,27 @@
   "phoneViewportDescription": "Applies to the next new background screen (including after handoff); the current one stays unchanged. Does not force apps to rotate.",
   "phoneViewportPortrait": "Portrait",
   "phoneViewportLandscape": "Landscape",
+  "phoneViewportMain": "Match main screen",
+  "phoneViewportCustom": "Custom",
+  "phoneViewportCustomValue": "Current: {width} × {height} · {dpi} dpi",
+  "@phoneViewportCustomValue": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "dpi": {
+        "type": "int"
+      }
+    }
+  },
+  "phoneViewportCustomTitle": "Custom background screen",
+  "phoneViewportWidth": "Width (px)",
+  "phoneViewportHeight": "Height (px)",
+  "phoneViewportDpi": "DPI",
+  "phoneViewportCustomHint": "360–3200 px per side, DPI 120–640, at most 5 megapixels. Applies to the next new background screen.",
   "phoneResumeTask": "Allow phone control again",
   "phoneResumeTaskHint": "Allows future phone actions in this chat without replaying finished ones.",
   "phoneResumeTaskFailed": "Could not resume. The previous action may still be finishing.",

@@ -197,6 +197,32 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
     await _run(() => _phone.adbConnect(port: port), done: l10n.phoneDndConnected);
   }
 
+  /// A fixed preset applies directly; 自定义 asks for the pixel size and density first.
+  Future<void> _selectViewport(PhoneBackgroundViewport preset) async {
+    if (preset != PhoneBackgroundViewport.custom) {
+      await _run(() => _phone.setBackgroundViewport(preset));
+      return;
+    }
+    final bg = ref.read(phoneProvider).status.background;
+    final entered = await showAppDialog<(int, int, int)>(
+      context: context,
+      builder: (_) => _ViewportDialog(
+        width: bg.viewportWidth ?? 1080,
+        height: bg.viewportHeight ?? 2400,
+        dpi: bg.viewportDpi ?? 440,
+      ),
+    );
+    if (entered == null || !mounted) return;
+    await _run(
+      () => _phone.setBackgroundViewport(
+        PhoneBackgroundViewport.custom,
+        width: entered.$1,
+        height: entered.$2,
+        dpi: entered.$3,
+      ),
+    );
+  }
+
   bool _hasSlotMetadata(PhoneStatus status) =>
       status.background.parallelism != null ||
       status.task.backgroundSlot != null ||
@@ -392,12 +418,21 @@ class _PhoneDndPageState extends ConsumerState<PhoneDndPage> {
                 child: ListPageRow(
                   key: ValueKey('phone-viewport-${preset.name}'),
                   leading: Icon(viewport == preset ? AppIcons.radioOn : AppIcons.radioOff),
-                  title: preset == PhoneBackgroundViewport.portrait
-                      ? l10n.phoneViewportPortrait
-                      : l10n.phoneViewportLandscape,
-                  onTap: !_ready || _busy || viewport == preset
-                      ? null
-                      : () => unawaited(_run(() => _phone.setBackgroundViewport(preset))),
+                  title: switch (preset) {
+                    PhoneBackgroundViewport.portrait => l10n.phoneViewportPortrait,
+                    PhoneBackgroundViewport.landscape => l10n.phoneViewportLandscape,
+                    PhoneBackgroundViewport.main => l10n.phoneViewportMain,
+                    PhoneBackgroundViewport.custom => l10n.phoneViewportCustom,
+                  },
+                  subtitle: preset == PhoneBackgroundViewport.custom
+                      ? l10n.phoneViewportCustomValue(
+                          bg.viewportWidth ?? 1080,
+                          bg.viewportHeight ?? 2400,
+                          bg.viewportDpi ?? 440,
+                        )
+                      : null,
+                  subtitleMaxLines: 2,
+                  onTap: !_ready || _busy ? null : () => unawaited(_selectViewport(preset)),
                 ),
               ),
           ],
@@ -879,6 +914,104 @@ class _PairDialogState extends State<_PairDialog> {
         FilledButton(
           onPressed: _valid ? () => Navigator.pop(context, (_code.text.trim(), int.tryParse(_port.text.trim()))) : null,
           child: Text(l10n.phoneDndPair),
+        ),
+      ],
+    );
+  }
+}
+
+/// Pixel size and density of a custom background viewport. The native side rejects
+/// anything outside the same ranges, so this only saves a pointless round trip.
+class _ViewportDialog extends StatefulWidget {
+  const _ViewportDialog({required this.width, required this.height, required this.dpi});
+
+  final int width;
+  final int height;
+  final int dpi;
+
+  @override
+  State<_ViewportDialog> createState() => _ViewportDialogState();
+}
+
+class _ViewportDialogState extends State<_ViewportDialog> {
+  late final _width = TextEditingController(text: '${widget.width}');
+  late final _height = TextEditingController(text: '${widget.height}');
+  late final _dpi = TextEditingController(text: '${widget.dpi}');
+
+  static const _minSide = 360;
+  static const _maxSide = 3200;
+  static const _minDpi = 120;
+  static const _maxDpi = 640;
+  static const _maxPixels = 5000000;
+
+  @override
+  void dispose() {
+    _width.dispose();
+    _height.dispose();
+    _dpi.dispose();
+    super.dispose();
+  }
+
+  int? get _w => int.tryParse(_width.text.trim());
+  int? get _h => int.tryParse(_height.text.trim());
+  int? get _d => int.tryParse(_dpi.text.trim());
+
+  bool get _valid {
+    final w = _w;
+    final h = _h;
+    final d = _d;
+    if (w == null || h == null || d == null) return false;
+    if (w < _minSide || w > _maxSide || h < _minSide || h > _maxSide) return false;
+    if (d < _minDpi || d > _maxDpi) return false;
+    return w * h <= _maxPixels;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.phoneViewportCustomTitle),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _width,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(labelText: l10n.phoneViewportWidth),
+              onChanged: (_) => setState(() {}),
+            ),
+            TextField(
+              controller: _height,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(labelText: l10n.phoneViewportHeight),
+              onChanged: (_) => setState(() {}),
+            ),
+            TextField(
+              controller: _dpi,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(labelText: l10n.phoneViewportDpi),
+              onChanged: (_) => setState(() {}),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(l10n.phoneViewportCustomHint, style: Theme.of(context).textTheme.bodySmall),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
+        FilledButton(
+          onPressed: _valid ? () => Navigator.pop(context, (_w!, _h!, _d!)) : null,
+          child: Text(l10n.commonSave),
         ),
       ],
     );

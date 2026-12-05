@@ -111,8 +111,18 @@ class BackgroundControl private constructor(context: Context) {
         "reason" to AppStrings.get(app, R.string.phone_background_cleanup_busy))
     private val preferenceGuard = Any()
     private val viewportPrefs = app.getSharedPreferences("phone-background-viewport", Context.MODE_PRIVATE)
-    @Volatile private var viewport = BackgroundPolicy.Viewport.parse(
-        runCatching { viewportPrefs.getString("preset", "portrait") }.getOrNull()) ?: BackgroundPolicy.Viewport.PORTRAIT
+    @Volatile private var viewport = loadViewport()
+
+    private fun loadViewport(): BackgroundPolicy.Viewport {
+        val saved = runCatching { viewportPrefs.getString("preset", "portrait") }.getOrNull()
+        val preset = BackgroundPolicy.Viewport.parse(saved) ?: BackgroundPolicy.Viewport.PORTRAIT
+        if (preset.preset != BackgroundPolicy.Viewport.PRESET_CUSTOM) return preset
+        return BackgroundPolicy.Viewport.custom(
+            viewportPrefs.getInt("width", preset.width),
+            viewportPrefs.getInt("height", preset.height),
+            viewportPrefs.getInt("dpi", preset.dpi),
+        ) ?: preset
+    }
     private val parallelPrefs = app.getSharedPreferences("phone-background-parallelism", Context.MODE_PRIVATE)
     @Volatile private var parallelLimit = parallelPrefs.getInt("limit", 1)
     @Volatile private var selectionChange: Any? = null
@@ -237,7 +247,8 @@ class BackgroundControl private constructor(context: Context) {
                 mode, reason, AppStrings.get(app, R.string.background_root_legacy_client),
             ),
             "androidOk" to androidOk(),
-            "viewport" to mapOf("v" to 1, "preset" to viewport.preset),
+            "viewport" to mapOf("v" to 1, "preset" to viewport.preset,
+                "width" to viewport.width, "height" to viewport.height, "dpi" to viewport.dpi),
             "shizuku" to shizukuStatus.map(),
             "adb" to adbStatus.map(),
             "root" to rootStatus.map(),
@@ -356,11 +367,21 @@ class BackgroundControl private constructor(context: Context) {
     }
 
     /** Preference only. Existing drivers keep their captured viewport until released. */
-    fun setBackgroundViewport(value: Any?): Map<String, Any?> {
-        val selected = BackgroundPolicy.Viewport.parse(value)
+    fun setBackgroundViewport(args: Map<*, *>?): Map<String, Any?> {
+        val preset = BackgroundPolicy.Viewport.parse(args?.get("preset"))
             ?: return mapOf("ok" to false, "reason" to AppStrings.get(app, R.string.background_viewport_invalid))
+        val selected = if (preset.preset == BackgroundPolicy.Viewport.PRESET_CUSTOM) {
+            BackgroundPolicy.Viewport.custom(args?.get("width"), args?.get("height"), args?.get("dpi"))
+                ?: return mapOf("ok" to false, "reason" to AppStrings.get(app, R.string.background_viewport_invalid))
+        } else preset
         val saved = synchronized(preferenceGuard) {
-            if (!viewportPrefs.edit().putString("preset", selected.preset).commit()) false
+            val edit = viewportPrefs.edit().putString("preset", selected.preset)
+            if (selected.preset == BackgroundPolicy.Viewport.PRESET_CUSTOM) {
+                edit.putInt("width", selected.width)
+                edit.putInt("height", selected.height)
+                edit.putInt("dpi", selected.dpi)
+            }
+            if (!edit.commit()) false
             else { viewport = selected; true }
         }
         if (saved) notifyChanged()
@@ -720,7 +741,6 @@ class BackgroundControl private constructor(context: Context) {
                 record = taskResource.acquire(owner, peer, peer.backgroundLimit, ::allowed) {
                     BackgroundDisplay(
                         channelProvider = { peer },
-                        installedPackage = app.packageName,
                         mayUse = { currentOwner() && !interruptRequested },
                         admitUse = { action -> admitOwner { check(!interruptRequested); action() } },
                         viewport = viewport,

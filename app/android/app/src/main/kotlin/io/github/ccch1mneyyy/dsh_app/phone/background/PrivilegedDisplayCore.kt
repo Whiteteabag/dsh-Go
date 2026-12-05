@@ -793,7 +793,22 @@ class PrivilegedDisplayCore internal constructor(
         val preset = BackgroundPolicy.Viewport.parse(request.get(Proto.VIEWPORT_PRESET)) ?: throw Fault("invalidArguments")
         if (request.containsKey(Proto.ASPECT_W) || request.containsKey(Proto.ASPECT_H) ||
             request.containsKey(Proto.SHORT_SIDE) && request.get(Proto.SHORT_SIDE) != 720) throw Fault("invalidArguments")
-        return preset
+        return when (preset.preset) {
+            BackgroundPolicy.Viewport.PRESET_MAIN -> mainViewport()
+            BackgroundPolicy.Viewport.PRESET_CUSTOM -> BackgroundPolicy.Viewport.custom(
+                request.get(Proto.VIEWPORT_W), request.get(Proto.VIEWPORT_H), request.get(Proto.VIEWPORT_DPI),
+            ) ?: throw Fault("invalidArguments")
+            else -> preset
+        }
+    }
+
+    /** The default display's real size and density, so apps laid out for the phone fit as they do there. */
+    private fun mainViewport(): BackgroundPolicy.Viewport {
+        val display = displays?.getDisplay(Display.DEFAULT_DISPLAY) ?: throw Fault("displayUnsupported")
+        val metrics = android.util.DisplayMetrics()
+        display.getRealMetrics(metrics)
+        return BackgroundPolicy.Viewport.custom(metrics.widthPixels, metrics.heightPixels, metrics.densityDpi)
+            ?: throw Fault("displayUnsupported")
     }
 
     private fun createDisplay(request: Bundle, probe: Boolean = false, actionDeadline: ActionDeadline? = null) {
@@ -804,6 +819,8 @@ class PrivilegedDisplayCore internal constructor(
         val size = if (preset == null) BackgroundPolicy.displaySize(shortSide, aspectW, aspectH)
             else intArrayOf(preset.width, preset.height)
         val w = size[0]; val h = size[1]
+        // The preset carries its own density; the legacy short-side path keeps the historical 320.
+        val dpi = preset?.dpi?.takeIf { it > 0 } ?: BackgroundPolicy.Viewport.DEFAULT_DPI
         if (reader != null || pendingReader != null || readerAllocationUncertain) throw Fault("releasePending")
         // A throwing newInstance returns no reader: nothing is left to close.
         actionDeadline?.check()
@@ -822,7 +839,7 @@ class PrivilegedDisplayCore internal constructor(
             actionDeadline?.check()
             displayCreationAttempted = true
             probeDisplay = probe
-            val vd = displays.createVirtualDisplay("dsh-background", w, h, 320, ir.surface,
+            val vd = displays.createVirtualDisplay("dsh-background", w, h, dpi, ir.surface,
                 flags or if (probe) DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION else 0)
             display = vd; reader = ir; pendingReader = null
             releasingDisplayId = vd.display.displayId

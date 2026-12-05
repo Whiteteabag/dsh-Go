@@ -14,7 +14,6 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhoneDriver
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneRegistry
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneScreen
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneTasks
-import io.github.ccch1mneyyy.dsh_app.phone.SafetyRules
 import io.github.ccch1mneyyy.dsh_app.phone.ScreenSnapshot
 import io.github.ccch1mneyyy.dsh_app.phone.TargetInfo
 import io.github.ccch1mneyyy.dsh_app.phone.VisualScope
@@ -50,7 +49,6 @@ class BackgroundDisplay internal constructor(
     private val onResourceReady: (PrivilegedChannel) -> Unit = {},
     private val localOcr: MlKitLocalOcr? = null,
     private val localOcrAllowed: (PhoneAppIdentity) -> Boolean = { false },
-    private val installedPackage: String = SafetyRules.OWN_PACKAGE,
     private val elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
 ) : PhoneDriver {
 
@@ -196,6 +194,11 @@ class BackgroundDisplay internal constructor(
                     putTarget(this, target)
                     putInt(Proto.SHORT_SIDE, 720)
                     putString(Proto.VIEWPORT_PRESET, viewport.preset)
+                    if (viewport.preset == BackgroundPolicy.Viewport.PRESET_CUSTOM) {
+                        putInt(Proto.VIEWPORT_W, viewport.width)
+                        putInt(Proto.VIEWPORT_H, viewport.height)
+                        putInt(Proto.VIEWPORT_DPI, viewport.dpi)
+                    }
                     putBoolean(Proto.LOCAL_VISUAL, true)
                     putInt(Proto.WANT_IMAGE, 0)
                     if (detailedPostRead) putBoolean(Proto.DETAIL, true)
@@ -399,7 +402,7 @@ class BackgroundDisplay internal constructor(
         finally { if (previous == null) collecting.remove() else collecting.set(previous) }
         val scope = runtimeWaits.current()
         if (previous == true || scope?.request?.condition == null || !allowed() ||
-            result.stopReason !in setOf("listEnd", "pageLimit", "untilMatched", SafetyRules.OWN_APP_NO_PAGING)) return result
+            result.stopReason !in setOf("listEnd", "pageLimit", "untilMatched")) return result
         val observed = if (result.screen == null) runtimePostRead(null)?.let(::publishRuntimeResponse)
             else awaitRuntime(scope.request).frame?.snapshot
         if (observed == null) return result
@@ -438,9 +441,9 @@ class BackgroundDisplay internal constructor(
             if (!canRead(shown)) { stop = "本页内容不允许读取"; break } // l10n:keep agent screen result
             shown?.let(readPackages::add)
             val before = seen.size
-            val matched = addBackgroundCollectPage(seen, lastElements, until)
+            for (e in lastElements) if (e.label.isNotEmpty()) seen.add(e.label)
             pages++
-            if (matched) { stop = "untilMatched"; break }
+            if (until != null && seen.any { it.contains(until) }) { stop = "untilMatched"; break }
             if (seen.size == before) { stop = "listEnd"; break }
             if (pages >= maxPages) { stop = "pageLimit"; break }
             // Preserve the legacy whole-page collect path; explicit list tracking is separate.
@@ -602,10 +605,6 @@ class BackgroundDisplay internal constructor(
         // Explicit element ids are checked by PhoneCore before perform; collect owns its internal scrolls.
         if (action is PhoneAction.Scroll && action.elementId == null && action.screenId != lastScreenId) {
             return ActionResult(false, Reasons.of("staleSnapshot"), staleSnapshot = true)
-        }
-        if (action is PhoneAction.Scroll && collecting.get() == true &&
-            SafetyRules.isOwnCollectPackage(target.packageName, installedPackage)) {
-            return ActionResult(false, if (allowed()) SafetyRules.OWN_APP_NO_PAGING else PhoneTasks.STOPPED_MESSAGE).beforeWrite()
         }
         val after = AfterRead(started, epoch, target, afterVisualSupported && epoch != null && localReadAllowed(target))
         val request = Bundle().apply {
@@ -1437,15 +1436,4 @@ class BackgroundDisplay internal constructor(
         // l10n:keep agent coordinate protocol
         private const val COORDINATE_UNKNOWN = "后台坐标请求未获得可信回执，可能已产生作用。请用 screen(background:true) 核对后台屏，不要直接重试。"
     }
-}
-
-/** Earlier pages already failed the same stop text. Keep the entire page, including rows after a match. */
-internal fun addBackgroundCollectPage(seen: MutableSet<String>, elements: List<Element>, until: String?): Boolean {
-    var matched = false
-    for (element in elements) {
-        val label = element.label
-        if (label.isEmpty() || !seen.add(label)) continue
-        if (until != null && !matched && label.contains(until)) matched = true
-    }
-    return matched
 }

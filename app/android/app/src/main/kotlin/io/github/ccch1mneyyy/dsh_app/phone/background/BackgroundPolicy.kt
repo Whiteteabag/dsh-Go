@@ -5,11 +5,53 @@ package io.github.ccch1mneyyy.dsh_app.phone.background
 // so it is unit-tested on the JVM and shared by the engine and the driver.
 
 object BackgroundPolicy {
-    /** User-selected viewport, fixed for one BackgroundDisplay instance, not a logical task. */
-    enum class Viewport(val preset: String, val width: Int, val height: Int) {
-        PORTRAIT("portrait", 720, 1600), LANDSCAPE("landscape", 1600, 720);
+    /**
+     * User-selected viewport, fixed for one BackgroundDisplay instance, not a logical task.
+     * "main" mirrors the default display and is resolved when the display is created; "custom"
+     * carries its own pixel size and density. Sizes stay inside a memory budget: one RGBA
+     * ImageReader pair of [MAX_PIXELS] is about 40 MB, so wider screens are not accepted.
+     */
+    data class Viewport(val preset: String, val width: Int, val height: Int, val dpi: Int) {
         companion object {
-            fun parse(value: Any?): Viewport? = entries.firstOrNull { it.preset == value }
+            const val PRESET_PORTRAIT = "portrait"
+            const val PRESET_LANDSCAPE = "landscape"
+            const val PRESET_MAIN = "main"
+            const val PRESET_CUSTOM = "custom"
+
+            const val MIN_SIDE = 360
+            const val MAX_SIDE = 3200
+            const val MIN_DPI = 120
+            const val MAX_DPI = 640
+            const val DEFAULT_DPI = 320
+            const val MAX_PIXELS = 5_000_000L
+
+            val PORTRAIT = Viewport(PRESET_PORTRAIT, 720, 1600, DEFAULT_DPI)
+            val LANDSCAPE = Viewport(PRESET_LANDSCAPE, 1600, 720, DEFAULT_DPI)
+            val MAIN = Viewport(PRESET_MAIN, 0, 0, 0)
+            val CUSTOM = Viewport(PRESET_CUSTOM, 1080, 2400, 440)
+
+            fun parse(value: Any?): Viewport? = when (value) {
+                PRESET_PORTRAIT -> PORTRAIT
+                PRESET_LANDSCAPE -> LANDSCAPE
+                PRESET_MAIN -> MAIN
+                PRESET_CUSTOM -> CUSTOM
+                else -> null
+            }
+
+            /** A custom viewport from the channel; null when any value is out of range. */
+            fun custom(width: Any?, height: Any?, dpi: Any?): Viewport? {
+                val w = (width as? Number)?.toInt() ?: return null
+                val h = (height as? Number)?.toInt() ?: return null
+                val d = (dpi as? Number)?.toInt() ?: return null
+                return custom(w, h, d)
+            }
+
+            fun custom(width: Int, height: Int, dpi: Int): Viewport? {
+                if (width !in MIN_SIDE..MAX_SIDE || height !in MIN_SIDE..MAX_SIDE) return null
+                if (dpi !in MIN_DPI..MAX_DPI) return null
+                if (width.toLong() * height > MAX_PIXELS) return null
+                return Viewport(PRESET_CUSTOM, width, height, dpi)
+            }
         }
     }
 

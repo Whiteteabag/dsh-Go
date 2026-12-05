@@ -310,8 +310,7 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
                 control.setBackgroundParallelLimit(if (args != null && args.keys == setOf("limit")) args["limit"] else null)
             }
             "setBackgroundViewport" -> async(result, shortControl = true) {
-                val args = call.arguments as? Map<*, *>
-                control.background.setBackgroundViewport(if (args != null && args.keys == setOf("preset")) args["preset"] else null)
+                control.background.setBackgroundViewport(call.arguments as? Map<*, *>)
             }
             "skills.list", "skills.get", "skills.setLearn", "skills.accept", "skills.discard", "skills.save",
             "skills.removeScript", "skills.renameScriptParameter",

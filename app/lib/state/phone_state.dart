@@ -264,8 +264,12 @@ class PhoneController extends Notifier<PhoneState> {
 
   Future<PhoneResult> setBackgroundMode(PhoneBackgroundMode mode) => _thenRefresh(_channel.setBackgroundMode(mode));
 
-  Future<PhoneResult> setBackgroundViewport(PhoneBackgroundViewport preset) =>
-      _thenRefresh(_channel.setBackgroundViewport(preset));
+  Future<PhoneResult> setBackgroundViewport(
+    PhoneBackgroundViewport preset, {
+    int? width,
+    int? height,
+    int? dpi,
+  }) => _thenRefresh(_channel.setBackgroundViewport(preset, width: width, height: height, dpi: dpi));
 
   Future<PhoneResult> setBackgroundParallelLimit(int limit) async {
     final result = await _channel.setBackgroundParallelLimit(limit);
