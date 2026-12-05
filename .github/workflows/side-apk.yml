@@ -31,8 +31,16 @@ jobs:
 
       - name: Android SDK packages
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" > /dev/null
-          yes | sdkmanager --licenses > /dev/null || true
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ] && [ -n "${ANDROID_HOME:-}" ]; then
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          if [ -x "$SDKMANAGER" ]; then
+            "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
+            yes | "$SDKMANAGER" --licenses > /dev/null || true
+          else
+            echo "sdkmanager not found; relying on the runner image"
+          fi
 
       - name: Dependencies
         working-directory: app
