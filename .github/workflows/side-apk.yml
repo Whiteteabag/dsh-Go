@@ -42,6 +42,22 @@ jobs:
             echo "sdkmanager not found; relying on the runner image"
           fi
 
+      - name: Fetch the official runtime bundle
+        run: |
+          # The engine runtime (proot libs + rootfs) is built by runtime/build-runtime.sh
+          # and is not in git. Take the one shipped with the matching official release so
+          # the side build has a complete 运行环境.
+          curl -sSL -o official.apk "https://github.com/ccch1mneyyy/dsh-Go/releases/download/v1.6.1/dsh-go-1.6.1-arm64.apk"
+          mkdir -p runtime/out/arm64-v8a/assets runtime/out/arm64-v8a/jniLibs/arm64-v8a runtime/out-tawcroot/jniLibs/arm64-v8a
+          unzip -q -o official.apk 'assets/runtime/*' -d rt
+          cp -r rt/assets/runtime runtime/out/arm64-v8a/assets/
+          unzip -q -o official.apk 'lib/arm64-v8a/libproot.so' 'lib/arm64-v8a/libproot-loader.so' 'lib/arm64-v8a/libtalloc.so' 'lib/arm64-v8a/libandroid-shmem.so' -d rt
+          cp rt/lib/arm64-v8a/*.so runtime/out/arm64-v8a/jniLibs/arm64-v8a/
+          unzip -q -o official.apk 'lib/arm64-v8a/libtawcroot.so' -d rt
+          cp rt/lib/arm64-v8a/libtawcroot.so runtime/out-tawcroot/jniLibs/arm64-v8a/
+          ls -la runtime/out/arm64-v8a/assets/runtime
+          ls -la runtime/out/arm64-v8a/jniLibs/arm64-v8a
+
       - name: Dependencies
         working-directory: app
         run: |
